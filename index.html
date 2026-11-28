@@ -1,183 +1,298 @@
-<!-- ... existing code ... -->
-    <!-- ==================== FIREBASE & APP LOGIC ==================== -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { 
-            getFirestore, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc, 
-            onSnapshot, collection, getDocs 
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ποιος είναι ο πιο…; Ψηφοφορία</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#1d1b20;--mut:#6b6670;--line:#e6dfd4;--acc:#e8590c;--acc2:#fff0e6;--ok:#2b8a3e}
+@media (prefers-color-scheme:dark){:root{--bg:#17151a;--card:#221f27;--ink:#f3eff7;--mut:#a29cab;--line:#34303c;--acc:#ff8a4c;--acc2:#3a2a20;--ok:#69db7c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:.2em 0 .1em}
+.sub{color:var(--mut);margin:0 0 14px;font-size:.9rem}
+.tabs{display:flex;gap:6px;margin:12px 0}
+.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;cursor:pointer}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.card h2{font-size:1.1rem;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.p{border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:8px 4px;text-align:center;font:inherit;cursor:pointer}
+.p.sel{border-color:var(--acc);background:var(--acc2)}
+.av{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin:0 auto 6px;color:var(--mut)}
+.nm{font-size:.85rem;word-break:break-word}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn.del{background:transparent;color:#e03131;border:1px solid var(--line);padding:6px 10px}
+.btn.link{background:none;color:var(--mut);font-weight:400;text-decoration:underline;padding:6px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=text],input[type=email],input[type=password]{flex:1;min-width:140px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.bar{display:flex;align-items:center;gap:8px;margin:6px 0}
+.bar .av{width:34px;height:34px;font-size:1rem;margin:0;flex:none}
+.track{flex:1;background:var(--line);border-radius:8px;height:22px;overflow:hidden}
+.fill{height:100%;background:var(--acc);border-radius:8px;transition:width .4s}
+.lab{width:96px;font-size:.85rem;flex:none;word-break:break-word}
+.n{width:32px;text-align:right;flex:none}
+.done{color:var(--ok);font-weight:600;font-size:.9rem;margin-top:8px}
+.note{background:var(--acc2);border-radius:10px;padding:10px;font-size:.9rem;margin:0 0 14px}
+.li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border:0}.li .av{width:40px;height:40px;font-size:1.1rem;margin:0}.li span{flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{border:1px dashed var(--line);background:transparent;color:var(--mut);border-radius:99px;padding:4px 10px;font:inherit;font-size:.8rem;cursor:pointer}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>🗳️ Ποιος είναι ο πιο…;</h1>
+  <p class="sub" id="sub">Φόρτωση…</p>
+  <div id="notice"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
+  <div style="text-align:center" id="foot"></div>
+</main>
 
-        // 1. Σταθερό Firebase Configuration του project σου (vote-b0e77)
-        const firebaseConfig = {
-            apiKey: "AIzaSyCuu4VdDagMbbAT5-UuDVc4JO-lEvy8HbQ",
-            authDomain: "vote-b0e77.firebaseapp.com",
-            databaseURL: "https://vote-b0e77-default-rtdb.europe-west1.firebasedatabase.app",
-            projectId: "vote-b0e77",
-            storageBucket: "vote-b0e77.firebasestorage.app",
-            messagingSenderId: "708915690574",
-            appId: "1:708915690574:web:edc029d30c4afde1cad71f",
-            measurementId: "G-1M57G6QDVT"
-        };
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, getDocs, onSnapshot, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-        let app, auth, db, currentUser = null;
-        let isOfflineFallback = false;
-        let setupBannerShown = false;
+const firebaseConfig = {
+  apiKey: "AIzaSyBvhNUS4IuZqSFN0hhFUElOQblON0vAVVk",
+  authDomain: "vote-new-f32cd.firebaseapp.com",
+  projectId: "vote-new-f32cd",
+  storageBucket: "vote-new-f32cd.firebasestorage.app",
+  messagingSenderId: "789917452323",
+  appId: "1:789917452323:web:ab1d00e06df7db68804996"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
-        // App State
-        let state = {
-// ... existing code ...
-        // 3. Initialize Firebase & Authenticate FIRST
-        async function initApp() {
-            try {
-                app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
+const $ = id => document.getElementById(id);
+let me = null, isAdmin = false;
+let people = [], cats = [], votes = [];
+let tab = 'vote', pending = {}, busy = false, pendingPhoto = null, showLogin = false;
+const loaded = {p:false, c:false, v:false};
+const sug = ["Ο πιο χαζούλης","Ο πιο αργοπορημένος","Ο πιο γλυκός","Ο πιο γκρινιάρης","Ο πιο τρελός","Ο πιο ξεχασιάρης"];
 
-                // Ανώνυμη σύνδεση ώστε οι ψηφοφόροι να μη χρειάζονται login
-                const userCred = await signInAnonymously(auth);
-                currentUser = userCred.user;
+function h(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  for (const k in (attrs||{})){
+    const v = attrs[k];
+    if (k==='class') e.className = v;
+    else if (k==='text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v!==false && v!=null) e.setAttribute(k, v);
+  }
+  kids.forEach(c => { if (c!=null) e.appendChild(typeof c==='string' ? document.createTextNode(c) : c); });
+  return e;
+}
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e){} };
 
-                updateSyncStatus(true);
-                await ensureDefaultCategories();
-                setupRealtimeListeners();
-            } catch (err) {
-                console.error("Firebase init error:", err);
-                isOfflineFallback = true;
-                updateSyncStatus(false);
-                showFirebaseSetupBanner(err);
-                loadDemoFallback();
-            }
-        }
+// Ένα id συσκευής: αποθηκεύεται και στο localStorage ως δεύτερο φράγμα
+function deviceVoted(cid){ return lsGet('v:'+cid)==='1'; }
+function myVote(cid){ return votes.find(v => v.cat===cid && v.uid===me); }
+function hasVoted(cid){ return !!myVote(cid) || deviceVoted(cid); }
 
-        // Εμφανίζει καθαρό μήνυμα οδηγιών αν λείπει Anonymous Auth ή Firestore Rules στο Console
-        function showFirebaseSetupBanner(err) {
-            if (setupBannerShown) return;
-            setupBannerShown = true;
+function avatar(p){
+  if (p.photo) return h('img',{class:'av',src:p.photo,alt:''});
+  return h('div',{class:'av',text:(p.name||'?').trim().charAt(0).toUpperCase()});
+}
+function counts(cid){
+  const c = {};
+  votes.forEach(v => { if (v.cat===cid) c[v.person] = (c[v.person]||0)+1; });
+  return c;
+}
+function notice(msg){ const n=$('notice'); n.textContent=''; if(msg) n.appendChild(h('div',{class:'note',text:msg})); }
 
-            const code = (err && err.code) ? String(err.code) : '';
-            const msg = (err && err.message) ? String(err.message) : '';
-            const isAuthError = code.includes('auth/') || msg.includes('admin-restricted-operation');
-            const isPermError = code.includes('permission-denied') || msg.includes('Missing or insufficient permissions');
+function renderBars(cid){
+  const c = counts(cid); let total=0, max=0;
+  people.forEach(p => { const n=c[p.id]||0; total+=n; if(n>max) max=n; });
+  const wrap = h('div');
+  people.slice().sort((a,b)=>(c[b.id]||0)-(c[a.id]||0)).forEach(p => {
+    const n = c[p.id]||0;
+    wrap.appendChild(h('div',{class:'bar'}, avatar(p),
+      h('div',{class:'lab',text:(max>0&&n===max?'👑 ':'')+p.name}),
+      h('div',{class:'track'}, h('div',{class:'fill',style:'width:'+(max?Math.round(n/max*100):0)+'%'})),
+      h('div',{class:'n',text:String(n)})));
+  });
+  wrap.appendChild(h('div',{class:'sub',text:'Σύνολο ψήφων: '+total}));
+  return wrap;
+}
 
-            let hint = 'Βεβαιώσου ότι έχεις ενεργοποιήσει το <strong>Anonymous Sign-in</strong> (Authentication &rarr; Sign-in method) και έχεις δημιουργήσει τη βάση <strong>Firestore Database</strong>.';
-            if (isAuthError) {
-                hint = 'Στο Firebase Console πήγαινε στο <strong>Authentication &rarr; Sign-in method</strong> και ενεργοποίησε το <strong>Anonymous (Ανώνυμη σύνδεση)</strong>.';
-            } else if (isPermError) {
-                hint = 'Στο Firebase Console πήγαινε στο <strong>Firestore Database &rarr; Rules</strong> και επίτρεψε read/write (π.χ. <code>allow read, write: if request.auth != null;</code>).';
-            }
+async function submit(cid){
+  const pid = pending[cid];
+  if (!pid || busy || !me || hasVoted(cid)) return;
+  busy = true; render();
+  try {
+    // id εγγράφου = κατηγορία_uid → δεύτερη ψήφος στην ίδια κατηγορία απορρίπτεται από τους κανόνες
+    await setDoc(doc(db,'votes', cid+'_'+me), {cat:cid, person:pid, uid:me, t:serverTimestamp()});
+    lsSet('v:'+cid,'1'); delete pending[cid];
+  } catch(e){ alert('Δεν καταχωρήθηκε η ψήφος: '+(e.code||e.message)); }
+  busy = false; render();
+}
 
-            const mainEl = document.querySelector('main');
-            if (!mainEl) return;
+function renderVote(v){
+  if (!people.length || !cats.length){
+    v.appendChild(h('div',{class:'card',text:'Ο admin δεν έχει προσθέσει ακόμα άτομα ή κατηγορίες.'})); return;
+  }
+  cats.forEach(cat => {
+    const card = h('div',{class:'card'}, h('h2',{text:cat.title}));
+    if (hasVoted(cat.id)){
+      card.appendChild(renderBars(cat.id));
+      card.appendChild(h('div',{class:'done',text:'✓ Ψήφισες ήδη σε αυτή την κατηγορία'}));
+    } else {
+      const g = h('div',{class:'grid'});
+      people.forEach(p => g.appendChild(h('button',{class:'p'+(pending[cat.id]===p.id?' sel':''),disabled:!me,
+        onclick:()=>{pending[cat.id]=p.id;render();}}, avatar(p), h('div',{class:'nm',text:p.name}))));
+      card.appendChild(g);
+      card.appendChild(h('div',{class:'row',style:'margin-top:10px'},
+        h('button',{class:'btn',disabled:!pending[cat.id]||busy||!me,text:'Ψήφισε',onclick:()=>submit(cat.id)}),
+        h('span',{class:'sub',text:pending[cat.id]?'Δεν αλλάζει μετά την ψήφο.':'Διάλεξε κάποιον.'})));
+    }
+    v.appendChild(card);
+  });
+}
 
-            const banner = document.createElement('div');
-            banner.className = 'mb-6 bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 sm:p-5 text-sm text-amber-100 flex items-start gap-3 shadow-lg';
-            banner.innerHTML = [
-                '<i class="fa-solid fa-triangle-exclamation text-amber-400 text-lg mt-0.5 shrink-0"></i>',
-                '<div class="space-y-1">',
-                '    <p class="font-bold text-amber-300">Απαιτείται ρύθμιση στο Firebase Console (vote-b0e77)</p>',
-                '    <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed">' + hint + '</p>',
-                '    <p class="text-[11px] font-mono text-zinc-400 pt-1">Κωδικός σφάλματος: ' + escapeHtml(code || msg || 'connection-error') + '</p>',
-                '</div>'
-            ].join('');
-            mainEl.prepend(banner);
-        }
+function renderRes(v){
+  let any = false;
+  cats.forEach(cat => {
+    if (!isAdmin && !hasVoted(cat.id)) return;
+    any = true;
+    v.appendChild(h('div',{class:'card'}, h('h2',{text:cat.title}), renderBars(cat.id)));
+  });
+  if (!any) v.appendChild(h('div',{class:'card',text:'Τα αποτελέσματα κάθε κατηγορίας εμφανίζονται αφού ψηφίσεις σε αυτήν.'}));
+}
 
-        function updateSyncStatus(online) {
-            const el = document.getElementById('sync-status');
-            if (online) {
-                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="hidden sm:inline text-emerald-300">Live Sync</span>`;
-            } else {
-                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-400"></span><span class="hidden sm:inline text-red-300">Offline</span>`;
-            }
-        }
+function resizePhoto(file){
+  return new Promise((res,rej) => {
+    const r = new FileReader();
+    r.onerror = () => rej(new Error('read'));
+    r.onload = () => {
+      const im = new Image();
+      im.onerror = () => rej(new Error('img'));
+      im.onload = () => {
+        const S=160, cv=document.createElement('canvas'); cv.width=S; cv.height=S;
+        const m=Math.min(im.width,im.height), sx=(im.width-m)/2, sy=(im.height-m)/2;
+        cv.getContext('2d').drawImage(im,sx,sy,m,m,0,0,S,S);
+        res(cv.toDataURL('image/jpeg',0.75));
+      };
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
 
-        // Καθαρά Firestore Paths (Root collections: candidates, categories, votes, settings)
-        const getPublicCol = (colName) => collection(db, colName);
-        const getPublicDoc = (colName, docId) => doc(db, colName, docId);
+function renderAdmin(v){
+  const nameIn = h('input',{type:'text',placeholder:'Όνομα'});
+  let prev = h('div',{class:'av',text:'📷'});
+  const fileIn = h('input',{type:'file',accept:'image/*',class:'hide',onchange:()=>{
+    const f = fileIn.files && fileIn.files[0]; if(!f) return;
+    resizePhoto(f).then(d => { pendingPhoto=d; const i=h('img',{class:'av',src:d,alt:''}); prev.replaceWith(i); prev=i; })
+      .catch(()=>alert('Δεν διαβάστηκε η φωτογραφία.'));
+  }});
+  const add = h('button',{class:'btn',text:'Προσθήκη',onclick:async()=>{
+    const n = nameIn.value.trim(); if(!n) return;
+    const rec = {name:n, t:Date.now()}; if(pendingPhoto) rec.photo = pendingPhoto;
+    add.disabled = true;
+    try { await addDoc(collection(db,'people'), rec); pendingPhoto=null; nameIn.value=''; }
+    catch(e){ alert('Σφάλμα: '+(e.code||e.message)); }
+    add.disabled = false; render();
+  }});
+  const pc = h('div',{class:'card'}, h('h2',{text:'Άτομα (εμφανίζονται σε όλες τις κατηγορίες)'}),
+    h('div',{class:'row'}, h('button',{class:'p',style:'width:72px;padding:4px',onclick:()=>fileIn.click()},prev), fileIn, nameIn, add));
+  people.forEach(p => pc.appendChild(h('div',{class:'li'}, avatar(p), h('span',{text:p.name}),
+    h('button',{class:'btn del',text:'Διαγραφή',onclick:()=>deleteDoc(doc(db,'people',p.id)).catch(e=>alert(e.code))}))));
+  v.appendChild(pc);
 
-        // Seed fun default Greek categories once if database is brand new
-        async function ensureDefaultCategories() {
-            if (!currentUser) return;
-            try {
-                const configRef = getPublicDoc('settings', 'global');
-                const configSnap = await getDoc(configRef);
-                
-                if (!configSnap.exists()) {
-                    await setDoc(configRef, {
-                        adminPin: '1234',
-                        showResultsToVoters: false,
-                        initializedDefaults: true
-                    });
+  const cin = h('input',{type:'text',placeholder:'π.χ. Ο πιο χαζούλης'});
+  const addCat = t => { t=(t||'').trim(); if(!t) return;
+    addDoc(collection(db,'cats'),{title:t,t:Date.now()}).then(()=>{cin.value='';}).catch(e=>alert(e.code)); };
+  const cc = h('div',{class:'card'}, h('h2',{text:'Κατηγορίες'}),
+    h('div',{class:'row'}, cin, h('button',{class:'btn',text:'Προσθήκη',onclick:()=>addCat(cin.value)})));
+  const ch = h('div',{class:'chips'});
+  sug.forEach(s => { if(!cats.some(c=>c.title===s)) ch.appendChild(h('button',{class:'chip',text:'+ '+s,onclick:()=>addCat(s)})); });
+  cc.appendChild(ch);
+  cats.forEach(c => cc.appendChild(h('div',{class:'li'}, h('span',{text:c.title}),
+    h('button',{class:'btn del',text:'Διαγραφή',onclick:()=>deleteDoc(doc(db,'cats',c.id)).catch(e=>alert(e.code))}))));
+  v.appendChild(cc);
 
-                    const defaults = [
-                        { emoji: '🤪', title: 'Ποιος είναι ο πιο χαζούλης;', order: 1 },
-                        { emoji: '⏰', title: 'Ποιος αργεί πάντα στα ραντεβού;', order: 2 },
-                        { emoji: '🥳', title: 'Η ψυχή της παρέας', order: 3 },
-                        { emoji: '🎭', title: 'Ο μεγαλύτερος Drama Queen / King', order: 4 },
-                        { emoji: '🍻', title: 'Ποιος μεθάει πρώτος;', order: 5 }
-                    ];
+  const rs = h('button',{class:'btn del',text:'Μηδενισμός όλων των ψήφων',onclick:async()=>{
+    if (rs.dataset.armed!=='1'){ rs.dataset.armed='1'; rs.textContent='Πάτα ξανά για επιβεβαίωση'; return; }
+    try { const s = await getDocs(collection(db,'votes')); await Promise.all(s.docs.map(d=>deleteDoc(d.ref))); }
+    catch(e){ alert(e.code||e.message); }
+    // Σημείωση: οι άλλες συσκευές καθαρίζουν το σημάδι τους μόνες τους όταν δουν 0 ψήφους δικές τους (βλ. syncDeviceFlags)
+    cats.forEach(c => { try{localStorage.removeItem('v:'+c.id);}catch(e){} });
+    render();
+  }});
+  v.appendChild(h('div',{class:'card'}, h('h2',{text:'Ψήφοι'}), h('div',{class:'sub',text:'Σύνολο ψήφων: '+votes.length}), rs));
+}
 
-                    for (const cat of defaults) {
-                        await addDoc(getPublicCol('categories'), cat);
-                    }
-                }
-            } catch (e) {
-                console.error("Error seeding defaults:", e);
-                showFirebaseSetupBanner(e);
-            }
-        }
+function renderFoot(){
+  const f = $('foot'); f.textContent='';
+  if (isAdmin){
+    f.appendChild(h('button',{class:'btn link',text:'Αποσύνδεση admin',onclick:async()=>{ await signOut(auth); tab='vote'; }}));
+    return;
+  }
+  if (!showLogin){
+    f.appendChild(h('button',{class:'btn link',text:'Admin',onclick:()=>{showLogin=true;renderFoot();}}));
+    return;
+  }
+  const em = h('input',{type:'email',placeholder:'Email admin',autocomplete:'username'});
+  const pw = h('input',{type:'password',placeholder:'Κωδικός',autocomplete:'current-password'});
+  const go = async () => {
+    try { await signInWithEmailAndPassword(auth, em.value.trim(), pw.value); showLogin=false; tab='admin'; }
+    catch(e){ alert('Αποτυχία σύνδεσης admin.'); }
+  };
+  f.appendChild(h('div',{class:'card'}, h('div',{class:'row'}, em, pw, h('button',{class:'btn',text:'Είσοδος',onclick:go}))));
+}
 
-        // Real-time Listeners
-        function setupRealtimeListeners() {
-            if (!currentUser) return;
+function render(){
+  if (!(loaded.p && loaded.c && loaded.v)) return;
+  $('sub').textContent = people.length+' άτομα · '+cats.length+' κατηγορίες';
+  const t = $('tabs'); t.textContent='';
+  const items = [['vote','Ψηφοφορία'],['res','Αποτελέσματα']]; if (isAdmin) items.push(['admin','Admin']);
+  items.forEach(it => t.appendChild(h('button',{class:tab===it[0]?'on':'',text:it[1],onclick:()=>{tab=it[0];render();}})));
+  const v = h('div');
+  if (tab==='vote') renderVote(v); else if (tab==='res') renderRes(v); else if (isAdmin) renderAdmin(v); else renderVote(v);
+  const host = $('view'); host.textContent=''; host.appendChild(v);
+  renderFoot();
+}
 
-            // Settings Listener
-            onSnapshot(getPublicDoc('settings', 'global'), (snap) => {
-                if (snap.exists()) {
-                    state.settings = { ...state.settings, ...snap.data() };
-                    renderAll();
-                }
-            }, (err) => {
-                console.error("Settings snapshot error:", err);
-                showFirebaseSetupBanner(err);
-            });
+// Αν ο admin μηδένισε τις ψήφους, ξεκλειδώνουμε τις κατηγορίες όπου δεν υπάρχει πια ψήφος μας
+function syncDeviceFlags(){
+  if (!me || !loaded.v) return;
+  cats.forEach(c => { if (deviceVoted(c.id) && !myVote(c.id) && votes.length===0) { try{localStorage.removeItem('v:'+c.id);}catch(e){} } });
+}
 
-            // Candidates Listener
-            onSnapshot(getPublicCol('candidates'), (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-                list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-                state.candidates = list;
-                renderAll();
-            }, (err) => {
-                console.error("Candidates snapshot error:", err);
-                showFirebaseSetupBanner(err);
-            });
+function listen(name, key, sorter){
+  onSnapshot(collection(db,name), snap => {
+    const arr = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    if (sorter) arr.sort(sorter);
+    if (key==='p') people=arr; else if (key==='c') cats=arr; else votes=arr;
+    loaded[key]=true; syncDeviceFlags(); render();
+  }, err => { loaded[key]=true; notice('Σφάλμα φόρτωσης ('+err.code+'). Έλεγξε τους κανόνες του Firestore.'); render(); });
+}
 
-            // Categories Listener
-            onSnapshot(getPublicCol('categories'), (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-                list.sort((a, b) => (a.order || 0) - (b.order || 0));
-                state.categories = list;
-                renderAll();
-            }, (err) => {
-                console.error("Categories snapshot error:", err);
-                showFirebaseSetupBanner(err);
-            });
-
-            // Votes Listener
-            onSnapshot(getPublicCol('votes'), (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-                state.votes = list;
-                document.getElementById('loading-screen').classList.add('hidden');
-                renderAll();
-            }, (err) => {
-                console.error("Votes snapshot error:", err);
-                document.getElementById('loading-screen').classList.add('hidden');
-                showFirebaseSetupBanner(err);
-            });
-        }
-// ... existing code ...
+onAuthStateChanged(auth, async user => {
+  if (!user){
+    try { await signInAnonymously(auth); } catch(e){ notice('Δεν ενεργοποιήθηκε η ανώνυμη σύνδεση στο Firebase (Authentication → Sign-in method → Anonymous).'); }
+    return;
+  }
+  me = user.uid; isAdmin = !user.isAnonymous;
+  if (!window.__listening){
+    window.__listening = true;
+    listen('people','p',(a,b)=>(a.t||0)-(b.t||0));
+    listen('cats','c',(a,b)=>(a.t||0)-(b.t||0));
+    listen('votes','v');
+  }
+  render();
+});
+</script>
+</body>
+</html>
