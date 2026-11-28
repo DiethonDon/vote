@@ -57,7 +57,7 @@ input[type=text],input[type=email],input[type=password]{flex:1;min-width:140px;p
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, getDocs, onSnapshot, serverTimestamp }
+import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, getDocs, onSnapshot, serverTimestamp, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -73,7 +73,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const $ = id => document.getElementById(id);
-let me = null, isAdmin = false;
+let me = null, isAdmin = false, showResults = false, votesMode = null, unsubVotes = null;
 let people = [], cats = [], votes = [];
 let tab = 'vote', pending = {}, busy = false, pendingPhoto = null, showLogin = false;
 const loaded = {p:false, c:false, v:false};
@@ -95,6 +95,7 @@ const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return nu
 const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e){} };
 
 // Ένα id συσκευής: αποθηκεύεται και στο localStorage ως δεύτερο φράγμα
+const canSee = () => isAdmin || showResults;
 function deviceVoted(cid){ return lsGet('v:'+cid)==='1'; }
 function myVote(cid){ return votes.find(v => v.cat===cid && v.uid===me); }
 function hasVoted(cid){ return !!myVote(cid) || deviceVoted(cid); }
@@ -144,8 +145,9 @@ function renderVote(v){
   cats.forEach(cat => {
     const card = h('div',{class:'card'}, h('h2',{text:cat.title}));
     if (hasVoted(cat.id)){
-      card.appendChild(renderBars(cat.id));
+      if (canSee()) card.appendChild(renderBars(cat.id));
       card.appendChild(h('div',{class:'done',text:'✓ Ψήφισες ήδη σε αυτή την κατηγορία'}));
+      if (!canSee()) card.appendChild(h('div',{class:'sub',text:'Τα αποτελέσματα θα τα ανακοινώσει ο admin.'}));
     } else {
       const g = h('div',{class:'grid'});
       people.forEach(p => g.appendChild(h('button',{class:'p'+(pending[cat.id]===p.id?' sel':''),disabled:!me,
@@ -162,11 +164,10 @@ function renderVote(v){
 function renderRes(v){
   let any = false;
   cats.forEach(cat => {
-    if (!isAdmin && !hasVoted(cat.id)) return;
     any = true;
     v.appendChild(h('div',{class:'card'}, h('h2',{text:cat.title}), renderBars(cat.id)));
   });
-  if (!any) v.appendChild(h('div',{class:'card',text:'Τα αποτελέσματα κάθε κατηγορίας εμφανίζονται αφού ψηφίσεις σε αυτήν.'}));
+  if (!any) v.appendChild(h('div',{class:'card',text:'Δεν υπάρχουν ακόμα κατηγορίες.'}));
 }
 
 function resizePhoto(file){
@@ -189,6 +190,13 @@ function resizePhoto(file){
 }
 
 function renderAdmin(v){
+  const tg = h('button',{class:'btn',text:showResults?'Απόκρυψη αποτελεσμάτων από τους άλλους':'Εμφάνιση αποτελεσμάτων σε όλους',onclick:async()=>{
+    tg.disabled = true;
+    try { await setDoc(doc(db,'settings','main'), {showResults:!showResults}); } catch(e){ alert('Σφάλμα: '+(e.code||e.message)); }
+    tg.disabled = false;
+  }});
+  v.appendChild(h('div',{class:'card'}, h('h2',{text:'Αποτελέσματα'}),
+    h('div',{class:'sub',text:showResults?'Αυτή τη στιγμή τα βλέπουν όλοι.':'Αυτή τη στιγμή τα βλέπεις μόνο εσύ.'}), tg));
   const nameIn = h('input',{type:'text',placeholder:'Όνομα'});
   let prev = h('div',{class:'av',text:'📷'});
   const fileIn = h('input',{type:'file',accept:'image/*',class:'hide',onchange:()=>{
@@ -256,10 +264,10 @@ function render(){
   if (!(loaded.p && loaded.c && loaded.v)) return;
   $('sub').textContent = people.length+' άτομα · '+cats.length+' κατηγορίες';
   const t = $('tabs'); t.textContent='';
-  const items = [['vote','Ψηφοφορία'],['res','Αποτελέσματα']]; if (isAdmin) items.push(['admin','Admin']);
+  const items = [['vote','Ψηφοφορία']]; if (canSee()) items.push(['res','Αποτελέσματα']); if (isAdmin) items.push(['admin','Admin']);
   items.forEach(it => t.appendChild(h('button',{class:tab===it[0]?'on':'',text:it[1],onclick:()=>{tab=it[0];render();}})));
   const v = h('div');
-  if (tab==='vote') renderVote(v); else if (tab==='res') renderRes(v); else if (isAdmin) renderAdmin(v); else renderVote(v);
+  if (tab==='vote') renderVote(v); else if (tab==='res' && canSee()) renderRes(v); else if (isAdmin) renderAdmin(v); else renderVote(v);
   const host = $('view'); host.textContent=''; host.appendChild(v);
   renderFoot();
 }
@@ -274,9 +282,23 @@ function listen(name, key, sorter){
   onSnapshot(collection(db,name), snap => {
     const arr = snap.docs.map(d => ({id:d.id, ...d.data()}));
     if (sorter) arr.sort(sorter);
-    if (key==='p') people=arr; else if (key==='c') cats=arr; else votes=arr;
-    loaded[key]=true; syncDeviceFlags(); render();
+    if (key==='p') people=arr; else cats=arr;
+    loaded[key]=true; render();
   }, err => { loaded[key]=true; notice('Σφάλμα φόρτωσης ('+err.code+'). Έλεγξε τους κανόνες του Firestore.'); render(); });
+}
+
+// Ο admin (ή όλοι, αν ανοίξει τα αποτελέσματα) διαβάζει όλες τις ψήφους· οι υπόλοιποι μόνο τις δικές τους
+function subVotes(){
+  const full = canSee(), mode = (full?'all':'own')+':'+me;
+  if (mode===votesMode) return;
+  votesMode = mode;
+  if (unsubVotes) unsubVotes();
+  votes = [];
+  const q = full ? collection(db,'votes') : query(collection(db,'votes'), where('uid','==',me));
+  unsubVotes = onSnapshot(q, snap => {
+    votes = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    loaded.v = true; syncDeviceFlags(); render();
+  }, err => { loaded.v = true; notice('Σφάλμα φόρτωσης ψήφων ('+err.code+').'); render(); });
 }
 
 onAuthStateChanged(auth, async user => {
@@ -289,8 +311,12 @@ onAuthStateChanged(auth, async user => {
     window.__listening = true;
     listen('people','p',(a,b)=>(a.t||0)-(b.t||0));
     listen('cats','c',(a,b)=>(a.t||0)-(b.t||0));
-    listen('votes','v');
+    onSnapshot(doc(db,'settings','main'), s => {
+      showResults = !!(s.exists() && s.data().showResults);
+      subVotes(); render();
+    }, () => { showResults = false; subVotes(); });
   }
+  subVotes();
   render();
 });
 </script>
